@@ -3,10 +3,10 @@ Cattle Database Model.
 """
 
 import uuid
-from datetime import datetime
 from sqlalchemy import Column, String, Date, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from backend.app.core.database import Base
+from backend.app.core.time import utcnow_naive
 
 
 class Cattle(Base):
@@ -21,7 +21,7 @@ class Cattle(Base):
     color = Column(String(50), nullable=True)
     insurance_policy_no = Column(String(100), nullable=True)
     status = Column(String(30), default="ACTIVE")  # ACTIVE, SOLD, DECEASED
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     # Relationships with eager async loading
     farm = relationship("Farm", back_populates="cattle", lazy="selectin")

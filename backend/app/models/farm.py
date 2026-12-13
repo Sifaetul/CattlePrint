@@ -3,10 +3,10 @@ Farm Database Model.
 """
 
 import uuid
-from datetime import datetime
 from sqlalchemy import Column, String, DateTime
 from sqlalchemy.orm import relationship
 from backend.app.core.database import Base
+from backend.app.core.time import utcnow_naive
 
 
 class Farm(Base):
@@ -18,7 +18,7 @@ class Farm(Base):
     phone = Column(String(30), nullable=False, index=True)
     district = Column(String(100), nullable=True)
     upazila = Column(String(100), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     # Relationships
     cattle = relationship("Cattle", back_populates="farm", cascade="all, delete-orphan", lazy="selectin")

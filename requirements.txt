@@ -1,32 +1,27 @@
-# Core Computer Vision & Deep Learning
-numpy>=1.22.0
-opencv-python-headless>=4.8.0
-pillow>=9.5.0
-scikit-learn>=1.2.0
+# Backend and image handling
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.8,<3
+pydantic-settings>=2.4,<3
+python-multipart>=0.0.18
+pillow>=10,<13
+opencv-python-headless>=4.10,<5
+numpy>=1.26,<3
+aiofiles>=23.2
 
-# Deep Learning Framework
-torch>=2.0.0
-torchvision>=0.15.0
-onnx>=1.16.0
+# Model training and inference
+torch>=2.4,<3
+torchvision>=0.19,<1
+scikit-learn>=1.5,<2
 
-# Backend & API
-fastapi>=0.104.0
-uvicorn[standard]>=0.23.0
-pydantic>=2.4.0
-pydantic-settings>=2.0.0
-python-multipart>=0.0.6
-aiofiles>=23.2.0
+# Database
+sqlalchemy>=2.0.30,<3
+greenlet>=3.0
+asyncpg>=0.29
+aiosqlite>=0.20
+pgvector>=0.3
 
-# Database & Vector Engine
-sqlalchemy>=2.0.0
-greenlet>=3.0.0
-asyncpg>=0.28.0
-aiosqlite>=0.19.0
-pgvector>=0.2.0
-psycopg2-binary>=2.9.9
-
-# Testing & Utilities
-pytest>=7.4.0
-pytest-asyncio>=0.21.0
-httpx>=0.25.0
-requests>=2.31.0
+# Development and API checks
+pytest>=8,<10
+pytest-asyncio>=0.24,<2
+httpx>=0.27,<1

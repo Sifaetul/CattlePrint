@@ -10,6 +10,14 @@ services:
         value: 3.11.9
       - key: PYTHONPATH
         value: .
+      - key: DEBUG
+        value: "false"
+      - key: API_ACCESS_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: MODEL_WEIGHTS_PATH
+        sync: false
       - key: SIMILARITY_THRESHOLD
         value: "0.72"
       - key: BORDERLINE_THRESHOLD

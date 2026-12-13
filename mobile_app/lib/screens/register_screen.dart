@@ -1,10 +1,20 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../services/api_service.dart';
+import '../theme.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({
+    super.key,
+    required this.settingsVersion,
+    required this.onOpenSettings,
+  });
+
+  final int settingsVersion;
+  final VoidCallback onOpenSettings;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -12,18 +22,17 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _tagCtrl = TextEditingController();
-  final _colorCtrl = TextEditingController();
-  final _policyCtrl = TextEditingController();
-  final _customBreedCtrl = TextEditingController();
-
-  String? _selectedFarmId;
-  String _selectedBreed = 'Red Chittagong';
-  bool _isCustomBreed = false;
-  String _selectedGender = 'FEMALE';
-  File? _selectedImage;
-  bool _isLoading = false;
+  final _tag = TextEditingController();
+  final _breed = TextEditingController();
+  final _color = TextEditingController();
+  final _policy = TextEditingController();
+  String? _farmId;
+  String _gender = 'FEMALE';
+  XFile? _image;
   List<dynamic> _farms = [];
+  bool _loadingFarms = true;
+  bool _submitting = false;
+  String? _loadError;
 
   @override
   void initState() {
@@ -31,209 +40,487 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _loadFarms();
   }
 
-  Future<void> _loadFarms() async {
-    try {
-      final farms = await ApiService.getFarms();
-      setState(() {
-        _farms = farms;
-        if (farms.isNotEmpty) _selectedFarmId = farms[0]['id'];
-      });
-    } catch (_) {}
+  @override
+  void didUpdateWidget(covariant RegisterScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settingsVersion != widget.settingsVersion) _loadFarms();
   }
 
-  Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.camera);
-    if (picked != null) {
-      setState(() => _selectedImage = File(picked.path));
+  Future<void> _loadFarms() async {
+    setState(() {
+      _loadingFarms = true;
+      _loadError = null;
+    });
+    try {
+      final farms = await ApiService.getFarms();
+      if (!mounted) return;
+      setState(() {
+        _farms = farms;
+        if (_farmId == null || !farms.any((farm) => farm['id'] == _farmId)) {
+          _farmId = farms.isEmpty ? null : farms.first['id'].toString();
+        }
+      });
+    } catch (error) {
+      if (mounted) setState(() => _loadError = error.toString());
+    } finally {
+      if (mounted) setState(() => _loadingFarms = false);
     }
+  }
+
+  Future<void> _addFarm() async {
+    final farm = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => const _AddFarmDialog(),
+    );
+    if (farm == null || !mounted) return;
+    await _loadFarms();
+    if (mounted) setState(() => _farmId = farm['id'].toString());
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final image = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 90,
+      );
+      if (image != null && mounted) setState(() => _image = image);
+    } catch (_) {
+      if (mounted) {
+        _showMessage(
+          'The photo could not be opened. Check camera or photo access.',
+        );
+      }
+    }
+  }
+
+  Future<void> _choosePhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from photos'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+    if (source != null) await _pickImage(source);
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_selectedFarmId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select a farm.')));
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_farmId == null) {
+      _showMessage('Add or select a farm before enrolling cattle.');
       return;
     }
-    if (_selectedImage == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please capture a muzzle photo.')));
-      return;
-    }
-
-    final finalBreed = _isCustomBreed ? _customBreedCtrl.text.trim() : _selectedBreed;
-    if (finalBreed.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please specify a breed name.')));
+    if (_image == null) {
+      _showMessage('Add a clear, close muzzle photo to continue.');
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() => _submitting = true);
     try {
-      await ApiService.registerCattle(
-        farmId: _selectedFarmId!,
-        tagNumber: _tagCtrl.text.trim(),
-        breed: finalBreed,
-        gender: _selectedGender,
-        color: _colorCtrl.text.trim(),
-        insurancePolicy: _policyCtrl.text.trim(),
-        imageFile: _selectedImage!,
+      final response = await ApiService.registerCattle(
+        farmId: _farmId!,
+        tagNumber: _tag.text,
+        breed: _breed.text,
+        gender: _gender,
+        color: _color.text,
+        insurancePolicy: _policy.text,
+        imageFile: _image!,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Success! Cattle registered with 512D biometric vector.')),
-      );
-      Navigator.pop(context);
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Registration failed: $e')));
+      _showMessage(response['message']?.toString() ?? 'Cattle enrolled.');
+      _tag.clear();
+      _breed.clear();
+      _color.clear();
+      _policy.clear();
+      setState(() => _image = null);
+    } catch (error) {
+      if (mounted) _showMessage('Enrollment failed: $error');
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  void dispose() {
+    _tag.dispose();
+    _breed.dispose();
+    _color.dispose();
+    _policy.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF020617),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text('Enroll New Cattle', style: TextStyle(fontWeight: FontWeight.bold)),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Farm Dropdown
-              const Text('Select Farm', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                value: _selectedFarmId,
-                dropdownColor: const Color(0xFF0F172A),
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: const Color(0xFF1E293B),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                items: _farms.map<DropdownMenuItem<String>>((f) {
-                  return DropdownMenuItem(value: f['id'].toString(), child: Text(f['name']));
-                }).toList(),
-                onChanged: (val) => setState(() => _selectedFarmId = val),
-              ),
-              const SizedBox(height: 16),
-
-              // Tag Number
-              TextFormField(
-                controller: _tagCtrl,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Tag / ID Number *',
-                  labelStyle: const TextStyle(color: Colors.white60),
-                  filled: true,
-                  fillColor: const Color(0xFF1E293B),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                validator: (v) => v == null || v.isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 16),
-
-              // Breed Selection
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+      children: [
+        const _FormIntro(),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Breed Classification', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)),
-                  TextButton(
-                    onPressed: () => setState(() => _isCustomBreed = !_isCustomBreed),
-                    child: Text(_isCustomBreed ? 'Choose from list' : '+ Custom Breed', style: const TextStyle(color: Color(0xFF10B981), fontSize: 12)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Farm',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: AppColors.ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _loadingFarms ? null : _addFarm,
+                        icon: const Icon(Icons.add_rounded, size: 19),
+                        label: const Text('Add farm'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (_loadingFarms)
+                    const LinearProgressIndicator()
+                  else if (_farms.isNotEmpty)
+                    DropdownButtonFormField<String>(
+                      initialValue: _farmId,
+                      decoration: const InputDecoration(
+                        labelText: 'Select farm',
+                      ),
+                      items: _farms
+                          .map(
+                            (farm) => DropdownMenuItem<String>(
+                              value: farm['id'].toString(),
+                              child: Text(
+                                farm['name']?.toString() ?? 'Unnamed farm',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => setState(() => _farmId = value),
+                      validator: (value) =>
+                          value == null ? 'Select a farm' : null,
+                    )
+                  else
+                    _FarmState(
+                      error: _loadError,
+                      onOpenSettings: widget.onOpenSettings,
+                      onAddFarm: _addFarm,
+                      onRetry: _loadFarms,
+                    ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _tag,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'Cattle tag or ID',
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter the cattle tag'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _breed,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Breed'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter the breed'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _gender,
+                    decoration: const InputDecoration(labelText: 'Gender'),
+                    items: const [
+                      DropdownMenuItem(value: 'FEMALE', child: Text('Female')),
+                      DropdownMenuItem(value: 'MALE', child: Text('Male')),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _gender = value ?? 'FEMALE'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _color,
+                    decoration: const InputDecoration(
+                      labelText: 'Colour (optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _policy,
+                    decoration: const InputDecoration(
+                      labelText: 'Insurance policy (optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  OutlinedButton.icon(
+                    onPressed: _submitting ? null : _choosePhoto,
+                    icon: Icon(
+                      _image == null
+                          ? Icons.add_a_photo_outlined
+                          : Icons.check_circle_outline,
+                    ),
+                    label: Text(
+                      _image == null
+                          ? 'Add muzzle photo'
+                          : 'Choose a different photo',
+                    ),
+                  ),
+                  if (_image != null) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.file(
+                        File(_image!.path),
+                        height: 190,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: _submitting ? null : _submit,
+                    icon: _submitting
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.pets_outlined),
+                    label: Text(_submitting ? 'Enrolling' : 'Enroll cattle'),
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              if (!_isCustomBreed)
-                DropdownButtonFormField<String>(
-                  value: _selectedBreed,
-                  dropdownColor: const Color(0xFF0F172A),
-                  style: const TextStyle(color: Colors.white),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: const Color(0xFF1E293B),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  items: [
-                    'Red Chittagong',
-                    'Pabna Breed',
-                    'Shahiwal',
-                    'Holstein Friesian Cross',
-                    'Local Deshi',
-                    'Munshiganj White',
-                    'Brahman Cross',
-                  ].map((b) => DropdownMenuItem(value: b, child: Text(b))).toList(),
-                  onChanged: (val) => setState(() => _selectedBreed = val!),
-                )
-              else
-                TextFormField(
-                  controller: _customBreedCtrl,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: InputDecoration(
-                    hintText: 'Type custom breed (e.g. Gir / Jersey / Sahiwal-Cross)',
-                    hintStyle: const TextStyle(color: Colors.white38),
-                    filled: true,
-                    fillColor: const Color(0xFF1E293B),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF10B981))),
-                  ),
-                  validator: (v) => _isCustomBreed && (v == null || v.isEmpty) ? 'Enter breed name' : null,
-                ),
-              const SizedBox(height: 16),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
-              // Photo Picker Box
-              GestureDetector(
-                onTap: _pickImage,
-                child: Container(
-                  height: 160,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFF334155), width: 2),
-                  ),
-                  child: _selectedImage != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Image.file(_selectedImage!, fit: BoxFit.cover),
-                        )
-                      : const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.add_a_photo, color: Color(0xFF10B981), size: 40),
-                            SizedBox(height: 8),
-                            Text('Capture Muzzle Photograph', style: TextStyle(color: Colors.white70)),
-                          ],
-                        ),
-                ),
+class _FormIntro extends StatelessWidget {
+  const _FormIntro();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(horizontal: 2),
+    child: Text(
+      'Add the animal details and a clear photo of its nose. Keep the muzzle centered and close enough to see the natural ridges.',
+      style: TextStyle(color: AppColors.muted, height: 1.45),
+    ),
+  );
+}
+
+class _FarmState extends StatelessWidget {
+  const _FarmState({
+    required this.error,
+    required this.onOpenSettings,
+    required this.onAddFarm,
+    required this.onRetry,
+  });
+
+  final String? error;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onAddFarm;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (error != null && error!.contains('Settings')) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Connect the app to your CattlePrint server first.',
+            style: TextStyle(color: AppColors.muted),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onOpenSettings,
+            icon: const Icon(Icons.settings_outlined),
+            label: const Text('Open settings'),
+          ),
+        ],
+      );
+    }
+    if (error != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(error!, style: const TextStyle(color: AppColors.danger)),
+          TextButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Try again'),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'No farm has been added to this account yet.',
+          style: TextStyle(color: AppColors.muted),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: onAddFarm,
+          icon: const Icon(Icons.add_business_outlined),
+          label: const Text('Add your first farm'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AddFarmDialog extends StatefulWidget {
+  const _AddFarmDialog();
+
+  @override
+  State<_AddFarmDialog> createState() => _AddFarmDialogState();
+}
+
+class _AddFarmDialogState extends State<_AddFarmDialog> {
+  final _key = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _owner = TextEditingController();
+  final _phone = TextEditingController();
+  final _district = TextEditingController();
+  final _upazila = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _save() async {
+    if (!(_key.currentState?.validate() ?? false)) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final farm = await ApiService.createFarm(
+        name: _name.text,
+        ownerName: _owner.text,
+        phone: _phone.text,
+        district: _district.text,
+        upazila: _upazila.text,
+      );
+      if (mounted) Navigator.pop(context, farm);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _owner.dispose();
+    _phone.dispose();
+    _district.dispose();
+    _upazila.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Add a farm'),
+    content: Form(
+      key: _key,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: 'Farm name'),
+              validator: _required,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _owner,
+              decoration: const InputDecoration(labelText: 'Owner name'),
+              validator: _required,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Phone number'),
+              validator: _required,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _district,
+              decoration: const InputDecoration(
+                labelText: 'District (optional)',
               ),
-              const SizedBox(height: 24),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: _isLoading ? null : _submit,
-                  child: _isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('Save & Enroll Biometrics',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _upazila,
+              decoration: const InputDecoration(
+                labelText: 'Upazila (optional)',
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: AppColors.danger),
                 ),
               ),
             ],
-          ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: Text(_saving ? 'Saving' : 'Save farm'),
+      ),
+    ],
+  );
+
+  String? _required(String? value) =>
+      value == null || value.trim().isEmpty ? 'Required' : null;
 }

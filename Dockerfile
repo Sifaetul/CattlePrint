@@ -1,29 +1,24 @@
-# Production Dockerfile for CattlePrint AI Biometric Service
 FROM python:3.11-slim
 
-# Install system dependencies for OpenCV and image processing
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libgl1 \
-    libglib2.0-0 \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+    build-essential libgl1 libglib2.0-0 curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system cattleprint \
+    && useradd --system --gid cattleprint --home-dir /home/cattleprint cattleprint
 
 WORKDIR /app
-
-# Install Python requirements
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
 
-# Copy application source
-COPY . .
+COPY --chown=cattleprint:cattleprint . .
+RUN mkdir -p /app/storage/uploads /app/storage/cropped /app/model \
+    && chown -R cattleprint:cattleprint /app/storage /app/model
 
-# Environment variables
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONPATH=/app
-
+USER cattleprint
 EXPOSE 8000
-
-# Run FastAPI with uvicorn
 CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]

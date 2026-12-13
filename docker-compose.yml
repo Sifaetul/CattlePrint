@@ -1,15 +1,13 @@
-version: "3.8"
-
 services:
   db:
     image: pgvector/pgvector:pg16
-    container_name: cattleprint_postgres
+    restart: unless-stopped
     environment:
       POSTGRES_DB: cattleprint
       POSTGRES_USER: cattle_admin
-      POSTGRES_PASSWORD: secure_biometric_pass_2026
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -22,19 +20,24 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: cattleprint_api
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+asyncpg://cattle_admin:secure_biometric_pass_2026@db:5432/cattleprint
-      SIMILARITY_THRESHOLD: 0.72
-      BORDERLINE_THRESHOLD: 0.60
+      DEBUG: "false"
+      API_ACCESS_TOKEN: ${API_ACCESS_TOKEN:?Set API_ACCESS_TOKEN in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-[]}
+      DATABASE_URL: postgresql+asyncpg://cattle_admin:${POSTGRES_PASSWORD}@db:5432/cattleprint
+      SIMILARITY_THRESHOLD: ${SIMILARITY_THRESHOLD:-0.72}
+      BORDERLINE_THRESHOLD: ${BORDERLINE_THRESHOLD:-0.60}
       STORAGE_DIR: /app/storage
+      MODEL_WEIGHTS_PATH: /app/model/cattleprint_arcface_best.pt
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:
       - storage_data:/app/storage
+      - ./model:/app/model:ro
 
 volumes:
   postgres_data:

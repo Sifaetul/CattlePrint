@@ -23,9 +23,19 @@ class BiometricMatchingService:
         Computes dot product of two L2-normalized 512-dim vectors.
         For unit vectors, dot product equals cosine similarity.
         """
-        v1 = np.array(vec1, dtype=np.float32)
-        v2 = np.array(vec2, dtype=np.float32)
-        score = float(np.dot(v1, v2))
+        v1 = np.asarray(vec1, dtype=np.float32).reshape(-1)
+        v2 = np.asarray(vec2, dtype=np.float32).reshape(-1)
+        if (
+            v1.shape != v2.shape
+            or v1.size != 512
+            or not np.isfinite(v1).all()
+            or not np.isfinite(v2).all()
+        ):
+            return 0.0
+        norm = float(np.linalg.norm(v1) * np.linalg.norm(v2))
+        if norm == 0.0:
+            return 0.0
+        score = float(np.dot(v1, v2) / norm)
         return max(0.0, min(1.0, score))
 
     async def search_1_to_n(
@@ -56,11 +66,15 @@ class BiometricMatchingService:
         if not gallery_biometrics:
             return "UNKNOWN_ANIMAL", 0.0, None, []
 
-        candidate_scores: List[Tuple[float, MuzzleBiometric]] = []
+        best_by_cattle: dict[str, Tuple[float, MuzzleBiometric]] = {}
 
         for bio in gallery_biometrics:
             sim = self.calculate_cosine_similarity(probe_vector, bio.embedding)
-            candidate_scores.append((sim, bio))
+            existing = best_by_cattle.get(bio.cattle_id)
+            if existing is None or sim > existing[0]:
+                best_by_cattle[bio.cattle_id] = (sim, bio)
+
+        candidate_scores = list(best_by_cattle.values())
 
         # Sort descending by similarity score
         candidate_scores.sort(key=lambda x: x[0], reverse=True)
@@ -68,7 +82,7 @@ class BiometricMatchingService:
         best_score, best_bio = candidate_scores[0]
         best_cattle = best_bio.cattle
 
-        # Prepare top candidate summaries
+        # Return one result per animal even when it has several enrollment images.
         top_candidates = []
         for score, bio in candidate_scores[:top_k]:
             c = bio.cattle

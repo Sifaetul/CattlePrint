@@ -23,8 +23,6 @@ class CattleCreate(CattleBase):
 
 class BiometricSummary(BaseModel):
     id: str
-    raw_image_path: str
-    cropped_image_path: str
     quality_score: float
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
@@ -34,5 +32,5 @@ class CattleResponse(CattleBase):
     id: str
     farm_id: str
     created_at: datetime
-    biometrics: List[BiometricSummary] = []
+    biometrics: List[BiometricSummary] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)

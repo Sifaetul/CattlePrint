@@ -4,11 +4,11 @@ Biometric Database Models for Cattle Muzzle Prints & Identification Audit.
 
 import uuid
 import json
-from datetime import datetime
 from typing import List
 from sqlalchemy import Column, String, Float, Boolean, DateTime, Text, ForeignKey
 from sqlalchemy.orm import relationship
 from backend.app.core.database import Base
+from backend.app.core.time import utcnow_naive
 
 
 class MuzzleBiometric(Base):
@@ -23,7 +23,7 @@ class MuzzleBiometric(Base):
 
     # Serialized 512-dimensional vector stored as JSON text for cross-database portability
     embedding_json = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     # Relationships
     cattle = relationship("Cattle", back_populates="biometrics", lazy="selectin")
@@ -45,4 +45,4 @@ class IdentificationLog(Base):
     matched_cattle_id = Column(String(36), nullable=True, index=True)
     similarity_score = Column(Float, nullable=False)
     status = Column(String(50), nullable=False)  # MATCH_CONFIRMED, BORDERLINE, UNKNOWN_ANIMAL
-    timestamp = Column(DateTime, default=datetime.utcnow)
+    timestamp = Column(DateTime, default=utcnow_naive)

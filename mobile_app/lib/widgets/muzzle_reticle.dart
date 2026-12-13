@@ -1,80 +1,64 @@
 import 'package:flutter/material.dart';
 
 class MuzzleReticlePainter extends CustomPainter {
-  final double animationValue;
-
-  MuzzleReticlePainter({required this.animationValue});
+  const MuzzleReticlePainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bracketPaint = Paint()
-      ..color = const Color(0xFF34D399) // Emerald-400
-      ..strokeWidth = 3.5
-      ..style = PaintingStyle.stroke;
+    final line = Paint()
+      ..color = const Color(0xFFF5F3EA).withValues(alpha: 0.92)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
-    final dashPaint = Paint()
-      ..color = const Color(0x6634D399)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-
-    const cornerLength = 26.0;
-    const radius = 16.0;
-
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, 0, size.width, size.height),
-      const Radius.circular(radius),
+    final outer = RRect.fromRectAndRadius(
+      Rect.fromLTWH(2, 2, size.width - 4, size.height - 4),
+      const Radius.circular(28),
     );
+    canvas.drawRRect(outer, line);
 
-    // Draw dashed/light outline
-    canvas.drawRRect(rect, dashPaint);
+    final corner = Paint()
+      ..color = const Color(0xFF9FB99A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    const length = 25.0;
+    final w = size.width;
+    final h = size.height;
+    final corners = Path()
+      ..moveTo(4, length)
+      ..lineTo(4, 4 + 24)
+      ..lineTo(length + 4, 4)
+      ..moveTo(w - length - 4, 4)
+      ..lineTo(w - 4, 4)
+      ..lineTo(w - 4, length + 4)
+      ..moveTo(4, h - length - 4)
+      ..lineTo(4, h - 4)
+      ..lineTo(length + 4, h - 4)
+      ..moveTo(w - length - 4, h - 4)
+      ..lineTo(w - 4, h - 4)
+      ..lineTo(w - 4, h - length - 4);
+    canvas.drawPath(corners, corner);
 
-    // Top-Left Corner
-    final pathTL = Path()
-      ..moveTo(0, cornerLength)
-      ..lineTo(0, radius)
-      ..arcToPoint(const Offset(radius, 0), radius: const Radius.circular(radius))
-      ..lineTo(cornerLength, 0);
-    canvas.drawPath(pathTL, bracketPaint);
-
-    // Top-Right Corner
-    final pathTR = Path()
-      ..moveTo(size.width - cornerLength, 0)
-      ..lineTo(size.width - radius, 0)
-      ..arcToPoint(Offset(size.width, radius), radius: const Radius.circular(radius))
-      ..lineTo(size.width, cornerLength);
-    canvas.drawPath(pathTR, bracketPaint);
-
-    // Bottom-Left Corner
-    final pathBL = Path()
-      ..moveTo(0, size.height - cornerLength)
-      ..lineTo(0, size.height - radius)
-      ..arcToPoint(Offset(radius, size.height), radius: const Radius.circular(radius))
-      ..lineTo(cornerLength, size.height);
-    canvas.drawPath(pathBL, bracketPaint);
-
-    // Bottom-Right Corner
-    final pathBR = Path()
-      ..moveTo(size.width - cornerLength, size.height)
-      ..lineTo(size.width - radius, size.height)
-      ..arcToPoint(Offset(size.width, size.height - radius), radius: const Radius.circular(radius))
-      ..lineTo(size.width, size.height - cornerLength);
-    canvas.drawPath(pathBR, bracketPaint);
-
-    // Animated Green Laser
-    final laserY = size.height * animationValue;
-    final laserPaint = Paint()
-      ..shader = LinearGradient(
-        colors: [
-          Colors.transparent,
-          const Color(0xFF10B981).withOpacity(0.85),
-          Colors.transparent,
-        ],
-      ).createShader(Rect.fromLTWH(0, laserY - 2, size.width, 4));
-
-    canvas.drawRect(Rect.fromLTWH(4, laserY - 1.5, size.width - 8, 3), laserPaint);
+    final guide = Path()
+      ..moveTo(size.width * 0.35, size.height * 0.82)
+      ..cubicTo(
+        size.width * 0.41,
+        size.height * 0.87,
+        size.width * 0.59,
+        size.height * 0.87,
+        size.width * 0.65,
+        size.height * 0.82,
+      );
+    canvas.drawPath(guide, line..strokeWidth = 1.7);
+    canvas.drawCircle(
+      Offset(size.width / 2, size.height / 2),
+      3,
+      Paint()..color = const Color(0xFFF5F3EA),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant MuzzleReticlePainter oldDelegate) =>
-      oldDelegate.animationValue != animationValue;
+  bool shouldRepaint(covariant MuzzleReticlePainter oldDelegate) => false;
 }
