@@ -1,0 +1,36 @@
+{
+  "name": "cattleprint-app-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "start": "node server.mjs",
+    "cap:sync": "npm run build && npx cap sync android",
+    "android:apk": "npm run cap:sync && JAVA_HOME=\"${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}\" ANDROID_HOME=\"${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}\" bash -c 'cd android && ./gradlew assembleDebug --no-daemon' && cp android/app/build/outputs/apk/debug/app-debug.apk CattlePrint.apk",
+    "verify:i18n": "node verify_i18n.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/camera": "^8.2.10",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/network": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.5",
+    "lucide-react": "^0.460.0",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
+    "@vitejs/plugin-react": "^4.3.3",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14"
+  }
+}

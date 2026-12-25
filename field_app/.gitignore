@@ -1,0 +1,27 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Environment & Secrets (NEVER commit real API keys)
+.env
+.env.*
+!.env.example
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+*.log
+*.apk
+*.aab
+*.ap_
+*.jks
+*.keystore
+android/local.properties
+android/.gradle/
+android/app/build/
+android/build/
+android/app/src/main/assets/public/

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CattlePrint</string>
+    <string name="title_activity_main">CattlePrint</string>
+    <string name="package_name">bd.com.pranisheba.cattleprint</string>
+    <string name="custom_url_scheme">bd.com.pranisheba.cattleprint</string>
+</resources>

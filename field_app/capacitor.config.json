@@ -1,0 +1,18 @@
+{
+  "appId": "bd.com.pranisheba.cattleprint",
+  "appName": "CattlePrint",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "LIGHT",
+      "backgroundColor": "#F6F7F5"
+    }
+  }
+}
