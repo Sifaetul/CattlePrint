@@ -392,7 +392,9 @@ export default function ScanScreen() {
             <button
               type="button"
               onClick={async () => {
-                if (isNativeApp()) {
+                // The demo needs the original file bytes. The native camera
+                // plugin resizes gallery images before returning them.
+                if (isNativeApp() && !apiConfig.useMock) {
                   try {
                     const f = await captureWithNativeCamera('gallery');
                     if (f) {
